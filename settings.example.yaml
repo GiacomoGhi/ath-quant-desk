@@ -131,6 +131,17 @@ research:
   min_edge_to_cost: 3         # the average move captured per trade must be at least this many round-trip costs;
                               # 0 = no cost bar before a backtest: the analyst records the costs, V1 and V3 judge them
 
+strategist:                   # the desk's own hypotheses (roles/strategist.md); the limits of one cycle
+  enabled: true               # false = the head of desk never starts it; the scout and the designer work as before
+  max_directions_per_run: 3   # directions of the backlog investigated in one cycle
+  max_proposals_per_run: 2    # new proposals written in one cycle
+  max_searches_per_run: 10    # its own searches; everything else it asks the scout
+  max_open_requests: 4        # requests to the scout open at once
+  max_request_rounds: 2       # rounds of requests for one direction, then it decides or drops it
+  max_returns: 1              # times the designer may return one proposal
+  max_idle_cycles: 2          # cycles in a row with no proposal and no request before it rests until something is new
+  request_stale_days: 3       # an open request older than this goes to the head of desk
+
 optimization:                 # V2: the card's parameters tuned in blocks, once through (roles/quant.md)
   max_parameters_per_block: 2 # related parameters swept together; never more
   max_runs_per_sweep: 2000    # one block's grid; the platform's wall for a bar-mode sweep
@@ -193,6 +204,7 @@ autonomy:
     - spending                # a plan change, a purchase, a prop challenge
 
 wip:                          # how many cards may wait in a stage's ready/ before the stage before it stops
+  proposals_waiting: 5        # the strategist's proposals waiting for the designer
   leads_waiting: 10
   cards_waiting_build: 5
   cards_waiting_verify: 3

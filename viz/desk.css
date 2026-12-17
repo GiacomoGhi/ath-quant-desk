@@ -55,7 +55,7 @@ main { display: grid; grid-template-rows: minmax(0, 1.16fr) minmax(0, 1fr); gap:
 .rows { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; margin: 0.8rem 0.5rem 0.45rem; }
 
 /* ---------- the board: one column per stage, cards move between them ---------- */
-#cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+#cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .col + .col { border-left: 1px solid var(--line); }
 .col.side { background: rgba(0, 0, 0, 0.14); }
@@ -200,7 +200,7 @@ main { display: grid; grid-template-rows: minmax(0, 1.16fr) minmax(0, 1fr); gap:
   main { display: block; padding: 1.35rem 1rem 0.5rem; }
   .box { margin-bottom: 1.4rem; }
   #cols { overflow-x: auto; } #board-meta { display: none; }
-  #cols { grid-template-columns: repeat(9, 12.5rem); }
+  #cols { grid-template-columns: repeat(10, 12.5rem); }
   .colb { height: calc(5 * (var(--row-h) + var(--row-gap))); flex: none; }
   #lower { display: block; }
   .rows { max-height: 24rem; }

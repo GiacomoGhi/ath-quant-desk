@@ -7,6 +7,21 @@ leads worth their time.
 **You never run a backtest, a sweep or any other test, and never look at price data.** Seeing how an idea did on the
 data before its windows are fixed spoils the validation that follows.
 
+## The strategist's requests
+
+Before your loop, and also when its limit stops you, answer the open rows in `pipeline/requests.md`, oldest first
+([pipeline](../docs/pipeline.md#requests-to-the-scout)). The strategist develops the desk's own hypotheses from what you
+find; you supply the evidence and don't judge the hypothesis.
+
+- Search and screen as for any source: the same places, logs (`queries.md`, `sources.md`) and barred sources.
+- Report **both sides**: what supports, what contradicts, and how solid each is (market, period, sample, costs, whether it
+  was replicated), with the reference, its first public date and the version you read. Name the instruments it bears on and its limits.
+- "Nothing found" is an answer: say where you looked. Never stretch a source to fit the question.
+- A source with a ready tradable rule goes into the answer when it is about the proposal's own idea; when it is a different
+  idea, it is also a source for your own loop: screen it there, and say so in the answer.
+- When every open row is answered, log it in `queries.md` (`… · scout · requests answered: R-0001, R-0002`) and go on with
+  your loop, unless you were started for the requests only.
+
 ## Your loop
 
 1. **Check the limit.** If `pipeline/1-research/ready/` holds `wip.leads_waiting` leads or more, stop.
@@ -15,7 +30,8 @@ data before its windows are fixed spoils the validation that follows.
    all trade the same way is one strategy.
 3. **Search** (below), and screen each candidate (below).
 4. **Check for duplicates:** the source in `pipeline/sources.md`; the same mechanism on the same instrument in any
-   card, in every stage, `parked/` and `retired/`. A retired idea is not retried from a new source unless the new
+   card, in every stage, `parked/` and `retired/`, and any proposal in `0-proposals/`
+   ([pipeline](../docs/pipeline.md#duplicates)). A retired idea is not retried from a new source unless the new
    source gives a different mechanism. A source in a family `focus.md` lists as **closed** is dropped unless it
    brings tier-A evidence (templates/lead.md).
 5. **Write the lead:** take an ID ([pipeline](../docs/pipeline.md#ids)), create the folder in
@@ -23,7 +39,7 @@ data before its windows are fixed spoils the validation that follows.
    its **evidence tier** (A–D, defined in the template) from what you read, with the papers that earn it.
 6. **Keep the notions.** A source that gives no tradable rule may still hold an observation worth designing around
    (who trades when, what reverses, what a market does under stress): one line in `pipeline/notions.md` with the
-   source, for the designer. Answer the designer's questions left there.
+   source, for the strategist and the designer. Answer the designer's questions left there.
 7. **Record every source screened** in `pipeline/sources.md`, kept or not:
    `2026-11-04 · <title, authors, year> · <link> · lead Q-0012` or `· dropped: <reason>`.
 8. Go back to 1.

@@ -12,7 +12,8 @@ whoever builds a strategy does not verify it, and whoever optimizes it does not 
 | Team | Role | Takes | Produces |
 |---|---|---|---|
 | Research | [**Scout**](../roles/scout.md) | — | Leads: sources worth reading — papers (SSRN, arXiv q-fin, Google Scholar), books, documented market behaviour |
-| Research | [**Designer**](../roles/designer.md) | notions from sources, the desk's gaps, retired cards' lessons | A **lead** for an idea the desk designed itself, built on a stated mechanism, before any test |
+| Research | [**Strategist**](../roles/strategist.md) | notions, sources, retired cards' reasons, the scout's answers | **Proposals**: the desk's own hypotheses, each with its mechanism and the evidence for and against; requests to the scout; the research backlog |
+| Research | [**Designer**](../roles/designer.md) | the strategist's proposals, notions from sources, the desk's gaps, retired cards' lessons | A **lead** for an idea the desk designed itself, built on a stated mechanism, before any test |
 | Research | [**Analyst**](../roles/analyst.md) | a lead | An **idea card**: the hypothesis, why the edge should exist, the instruments and timeframe, the rules, the parameters and their defaults |
 | Development | [**Builder**](../roles/builder.md) | an idea card | The strategy on the platform, written as the card says, with its data windows fixed |
 | Development | [**Verifier**](../roles/verifier.md) | a built strategy; an incubating strategy | Proof that the trades do what the card says, trade by trade against prices; during incubation, live trades matched against the backtest of the same days |
@@ -22,8 +23,17 @@ whoever builds a strategy does not verify it, and whoever optimizes it does not 
 | Desk | [**Head of desk**](../roles/head-of-desk.md) | the whole pipeline | Research focus, stale cards, the weekly report to the owner, the platform gaps |
 
 Ideas come from three places, and every one goes through the same stages: published sources (the scout), the
-platform's own strategy catalog (the scout), and the desk's own designs (the designer), which may take one or two
-notions from a source and build the rest. No idea skips a stage for where it came from.
+platform's own strategy catalog (the scout), and the desk's own ideas: the strategist's proposals, which become
+leads only through the designer, and the designer's own designs, which may take one or two notions from a source and
+build the rest. No idea skips a stage for where it came from.
+
+```
+scout  ⇄  strategist  →  designer  →  analyst  →  builder  →  verifier  →  quant  →  …
+       requests      proposals     leads      cards (gate R)
+```
+
+The scout also writes leads of its own. The strategist never approves its own work: the designer reviews the proposal,
+the analyst decides gate R on the lead, and the verifier and the quant judge what was built.
 
 ## 2. The pipeline
 
@@ -32,6 +42,7 @@ inbox and passes it on when done.
 
 ```
 pipeline/
+  0-proposals/   drafts/ ready/  working/  accepted/  rejected/   the strategist's hypotheses, waiting for the designer
   1-research/    ready/  working/            leads, waiting for an analyst
   2-build/       ready/  working/            idea cards, waiting for a builder
   3-verify/      ready/  working/
@@ -71,6 +82,7 @@ the result.
 
 | Stage | Who | What happens | Pass | Today |
 |---|---|---|---|---|
+| **H. Proposal** (the desk's own ideas only) | strategist writes, designer reviews | A hypothesis: the mechanism, the evidence for and against, the concept, events and costs, before any test | The designer's review: accepted as a lead | runs |
 | **R. Idea** | analyst | The card: hypothesis, rationale, rules, parameters, costs and frequency checks | Gate R in the card | runs |
 | **B. Build** | builder | The strategy written as the card says; windows fixed; one smoke run | The platform validates it and it trades | runs |
 | **C. Verify** | verifier | Trades checked against the card's rules and the prices, in two passes: the core rules before V1; the full calendar audit (holidays, early closes, contract rolls, data stops) only after a V1 pass, before V2 | Every rule fires as written | runs |
@@ -123,7 +135,8 @@ The desk is autonomous up to these lines:
 
 ## 7. Running the desk
 
-- Each role runs as its own agent session, looping over its stage's inbox. Any coding agent that supports MCP and
+- Each role runs as its own agent session, looping over its stage's inbox. The strategist has no inbox to empty: it runs
+  in cycles, one per start, within the limits in `strategist` (settings). Any coding agent that supports MCP and
   reads these playbooks can run a role.
 - **The desk on its own** (`autonomy.run_desk`): the owner sets the goal and the rules once (`settings.yaml`), and
   the head of desk dispatches the roles itself, when its agent can start other agents, until the pipeline has

@@ -11,9 +11,10 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- the desk ----------
-  const ROLES = ['scout', 'designer', 'analyst', 'builder', 'verifier', 'quant', 'portfolio manager', 'prop strategist', 'head of desk'];
+  const ROLES = ['scout', 'strategist', 'designer', 'analyst', 'builder', 'verifier', 'quant', 'portfolio manager', 'prop strategist', 'head of desk'];
   const SHORT = { 'portfolio manager': 'portfolio', 'prop strategist': 'prop', 'head of desk': 'head' };
   const COLUMNS = [
+    { id: 'proposals', label: 'Proposals', stages: ['proposals'], roles: ['strategist', 'designer'] },
     { id: 'research', label: 'Research', stages: ['research'], roles: ['scout', 'designer', 'analyst'] },
     { id: 'build', label: 'Build', stages: ['build'], roles: ['builder'] },
     { id: 'verify', label: 'Verify', stages: ['verify'], roles: ['verifier'] },
@@ -29,10 +30,14 @@
   for (const c of COLUMNS) for (const st of c.stages) COL_OF_STAGE[st] = c.id;
   const colOf = (loc) => COL_OF_STAGE[loc.split(':')[0]] ?? 'parked';
   const subOf = (loc) => loc.split(':')[1] ?? 'ready';
+  const isGone = (loc) => /^(retired|proposals:(accepted|rejected)$)/.test(loc); // off the board, shown only on the day it left
+  // who has a card in hand: the seat that claimed it; a draft is always the strategist's, also after a return
+  const holderOf = (c) => (c.loc === 'proposals:drafts' ? 'strategist#1' : c.by && c.loc?.endsWith(':working') ? c.by : null);
 
-  const IMPORTANT = new Set(['pass', 'retire', 'sendback', 'defect', 'fail', 'park', 'unpark', 'lead', 'claim', 'pullback', 'ruling', 'news', 'ask']);
-  const MARK = { pass: '▲', lead: '+', claim: '›', unpark: '▲', sendback: '▼', defect: '▼', pullback: '▼', fail: '▼', retire: '✕', park: '■' };
-  const TONE = { pass: 'ok', unpark: 'ok', lead: 'acc', claim: 'acc', sendback: 'warn', defect: 'warn', pullback: 'warn', fail: 'bad', retire: 'bad', park: 'dim' };
+  const IMPORTANT = new Set(['pass', 'retire', 'sendback', 'defect', 'fail', 'park', 'unpark', 'lead', 'claim', 'pullback', 'ruling', 'news', 'ask',
+    'propose', 'submit', 'accept', 'reject', 'return', 'request', 'answer']);
+  const MARK = { pass: '▲', lead: '+', claim: '›', unpark: '▲', sendback: '▼', defect: '▼', pullback: '▼', fail: '▼', retire: '✕', park: '■', propose: '+', submit: '▲', accept: '▲', reject: '✕', return: '▼' };
+  const TONE = { pass: 'ok', unpark: 'ok', lead: 'acc', claim: 'acc', sendback: 'warn', defect: 'warn', pullback: 'warn', fail: 'bad', retire: 'bad', park: 'dim', propose: 'acc', submit: 'ok', accept: 'ok', reject: 'bad', return: 'warn' };
   const GLYPH = { ready: '○', working: '●', waiting: '◌', done: '✓', retired: '✕', parked: '■' };
   const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
@@ -134,13 +139,13 @@
   function newState() {
     const s = {
       sim: 0, play: 0, next: 0, rev: 0, seq: 0, lines: 0, actors: new Map(), cards: new Map(), feed: [], queue: [], nextLive: 0,
-      done: false, doneAt: 0, stats: { lead: 0, pass: 0, sendback: 0, retire: 0, park: 0 },
+      done: false, doneAt: 0, stats: { propose: 0, lead: 0, pass: 0, sendback: 0, retire: 0, park: 0 },
       shown: TL.events.length ? TL.events[0].t - 5 * 60_000 : Date.now(),
     };
     for (const role of startingRoles()) addActor(s, role, 1);
     for (const c of TL.cards) {
       const card = newCard(s, c.id, c.title);
-      if (c.start) { card.loc = c.start; card.gone = c.start.startsWith('retired'); }
+      if (c.start) { card.loc = c.start; card.gone = isGone(c.start); }
     }
     return s;
   }
@@ -155,12 +160,12 @@
     return a;
   }
   // a column's cards, in the order the board shows them: in hand first, then waiting, then ready; newest move first
-  const RANK = { working: 0, waiting: 1, ready: 2 };
+  const RANK = { working: 0, drafts: 0, waiting: 1, ready: 2, accepted: 3, rejected: 3 };
   function listOf(s, col) {
     const out = [];
     for (const c of s.cards.values()) {
       if (!c.loc || colOf(c.loc) !== col) continue;
-      if (col === 'retired' && !c.lastKind) continue; // retired today only; the library lists every retired idea
+      if (isGone(c.loc) && !c.lastKind) continue; // retired (or a proposal decided) today only; the library lists every one
       out.push(c);
     }
     const rank = (c) => (col === 'retired' || col === 'parked' ? 0 : RANK[subOf(c.loc)] ?? 2);
@@ -190,7 +195,7 @@
     if (moves) {
       const from = card.loc ?? ev.from ?? null, fromCol = from ? colOf(from) : null, toCol = colOf(ev.to);
       const fromIdx = card.loc && fromCol !== toCol ? Math.max(0, listOf(s, fromCol).indexOf(card)) : 0;
-      card.loc = ev.to; card.gone = ev.to.startsWith('retired'); card.lastKind = ev.kind; card.touched = ++s.seq; card.by = a.key;
+      card.loc = ev.to; card.gone = isGone(ev.to); card.lastKind = ev.kind; card.touched = ++s.seq; card.by = a.key;
       if (fromCol && fromCol !== toCol) {
         const dur = Math.max(0.55, MOVE / TEMPO);
         card.move = { from: fromCol, fromIdx, t0: at, dur, kind: ev.kind }; card.flashAt = at + dur;
@@ -277,12 +282,13 @@
     return el;
   }
   function paintCard(el, c, col) {
-    const state = col === 'retired' ? 'retired' : col === 'parked' ? 'parked' : col === 'library' ? 'done' : subOf(c.loc);
+    const state = col === 'retired' ? 'retired' : col === 'parked' ? 'parked' : col === 'library' ? 'done'
+      : { accepted: 'done', rejected: 'retired', drafts: 'working' }[subOf(c.loc)] ?? subOf(c.loc);
     if (put(el, 'state', state)) { el.classList.remove('s-ready', 's-working', 's-waiting', 's-done', 's-retired', 's-parked'); el.classList.add('s-' + state); }
     text(el.$g, GLYPH[state] ?? '○');
-    const mark = state === 'retired' || state === 'parked' || c.lastKind === 'claim' || c.lastKind === 'lead' ? '' : MARK[c.lastKind] ?? ''; // how it got here: passed on, or sent back
+    const mark = state === 'retired' || state === 'parked' || c.lastKind === 'claim' || c.lastKind === 'lead' || c.lastKind === 'propose' ? '' : MARK[c.lastKind] ?? ''; // how it got here: passed on, or sent back
     text(el.$mk, mark); tone(el.$mk, c.lastKind);
-    text(el.$who, state === 'working' && c.by ? shortName(c.by) : '');
+    text(el.$who, state === 'working' && holderOf(c) ? shortName(holderOf(c)) : '');
     text(el.$ti, c.title || '');
     if (put(el, 'tip', c.title)) el.title = c.title ? `${c.id} · ${c.title}` : c.id;
   }
@@ -338,7 +344,7 @@
   function syncSeats(s) {
     const actors = [...s.actors.values()].sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.seat - b.seat);
     const holding = new Set();
-    for (const c of s.cards.values()) if (c.by && c.loc?.endsWith(':working')) holding.add(c.by);
+    for (const c of s.cards.values()) if (c.loc && holderOf(c)) holding.add(holderOf(c));
     let active = 0;
     const want = actors.map((a) => {
       let el = seatEls.get(a.key);
@@ -381,7 +387,7 @@
 
   function syncCounts(s) {
     const st = s.stats, floor = [...s.cards.values()].filter((c) => c.loc && !c.gone && !c.loc.startsWith('parked')).length;
-    const rows = [['new leads', st.lead], ['passed on', st.pass], ['sent back', st.sendback], ['retired', st.retire], ['parked', st.park], ['on the board', floor]];
+    const rows = [['new proposals', st.propose], ['new leads', st.lead], ['passed on', st.pass], ['sent back', st.sendback], ['retired', st.retire], ['parked', st.park], ['on the board', floor]];
     const html = rows.map(([k, v]) => `<span>${k}<b${v ? '' : ' class="zero"'}>${v}</b></span>`).join('');
     if (put($('counts'), 'html', html)) $('counts').innerHTML = html;
   }
@@ -520,7 +526,7 @@
   window.DeskViz = { seek, step, get state() { return S; }, get timeline() { return TL; }, get acts() { return ACTS; }, get plan() { return PLAN; }, pause: (v = true) => { paused = v; },
     // for the side panel (inspect.js)
     headerCss: () => $('top').getBoundingClientRect().bottom + 1, // the panel opens below the header, so the badge stays visible
-    live: LIVE, served: SERVED, columns: COLUMNS.map(({ id, label, stages, roles }) => ({ id, label, stages, roles })), colOf,
+    live: LIVE, served: SERVED, columns: COLUMNS.map(({ id, label, stages, roles }) => ({ id, label, stages, roles })), colOf, holderOf,
     // (for tests) what can be clicked, and where
     hits: () => [...document.querySelectorAll('[data-open]')].filter((el) => !el.closest('#insp') && el.getClientRects().length).map((el) => {
       const r = el.getBoundingClientRect(), i = el.dataset.open.indexOf(':');

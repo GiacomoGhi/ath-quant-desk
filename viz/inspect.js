@@ -5,12 +5,13 @@
 (() => {
   const V = () => window.DeskViz;
 
-  const STAGE = { research: 'Research', build: 'Build', verify: 'Verify', validate: 'Validate', holdout: 'Hold-out', incubation: 'Incubation', library: 'Library', portfolios: 'Portfolios', prop: 'Prop', parked: 'Parked', retired: 'Retired' };
-  const SUB = { ready: 'waiting for its stage', working: 'being worked on', waiting: 'waiting for the platform' };
-  const STAGE_ORDER = ['research', 'build', 'verify', 'validate', 'holdout', 'incubation', 'library', 'portfolios', 'prop', 'parked', 'retired'];
+  const STAGE = { proposals: 'Proposals', research: 'Research', build: 'Build', verify: 'Verify', validate: 'Validate', holdout: 'Hold-out', incubation: 'Incubation', library: 'Library', portfolios: 'Portfolios', prop: 'Prop', parked: 'Parked', retired: 'Retired' };
+  const SUB = { ready: 'waiting for its stage', working: 'being worked on', waiting: 'waiting for the platform', drafts: 'being drafted', accepted: 'accepted as a lead', rejected: 'rejected' };
+  const STAGE_ORDER = ['proposals', 'research', 'build', 'verify', 'validate', 'holdout', 'incubation', 'library', 'portfolios', 'prop', 'parked', 'retired'];
   const ROLE_INFO = {
     'scout': 'Finds sources worth reading: papers, books, documented market behaviour, the platform\'s strategy catalog.',
-    'designer': 'Designs ideas from a stated mechanism, aimed at what the owner\'s book lacks.',
+    'strategist': 'Develops the desk\'s own hypotheses from the evidence, asks the scout for what is missing, keeps the research backlog.',
+    'designer': 'Reviews the strategist\'s proposals and designs ideas from a stated mechanism, aimed at what the owner\'s book lacks.',
     'analyst': 'Turns a lead into an idea card (hypothesis, rationale, rules, parameters, costs) and decides gate R.',
     'builder': 'Writes the strategy on the platform exactly as the card says, with its data windows fixed.',
     'verifier': 'Checks the trades against the card\'s rules and the prices, trade by trade.',
@@ -20,6 +21,7 @@
     'head of desk': 'Sets the research focus, dispatches the roles, chases stale cards, writes the weekly report.',
   };
   const STAGE_INFO = {
+    proposals: 'The strategist\'s hypotheses, before any test: a mechanism, the evidence for and against, a concept. The strategist drafts them and asks the scout for what is missing; the designer accepts one as a lead, returns it or rejects it. The board shows the decided ones on their day only; the library (B) lists every one.',
     research: 'Leads wait here for an analyst, who turns each into an idea card and decides gate R: build it, park it or retire it. The scout finds the sources; the designer builds new ideas from a stated mechanism, before any test.',
     build: 'The builder writes each card\'s strategy on the platform, as the card says, and makes one smoke run.',
     verify: 'The verifier checks every rule fires as written, trade by trade against the prices.',
@@ -107,13 +109,13 @@
       return `<div class="row"><span class="t">${e.est ? '~' : ''}${hhmm(e.t)}</span><span>${showWho ? actorLink(actorKey(e)) + ' ' : ''}${cards} <span>${linkify(esc(lineOf(e)))}</span></span></div>`;
     }).join('');
   }
-  const linkify = (h) => h.replace(/\b([QPF]-\d{4})\b/g, '<a href="#" class="cid" data-card="$1">$1</a>');
+  const linkify = (h) => h.replace(/\b([QHPF]-\d{4})\b/g, '<a href="#" class="cid" data-card="$1">$1</a>');
 
   // ---------- views ----------
   async function actorView({ id }) {
     const s = V().state, a = s?.actors.get(id), [role, seat] = id.split('#');
     const body = frame('seat', `${role}${seat > 1 ? ' ' + seat : ''}`);
-    const inHand = [...(s?.cards.values() ?? [])].filter((c) => c.by === id && c.loc?.endsWith(':working'));
+    const inHand = [...(s?.cards.values() ?? [])].filter((c) => c.loc && V().holderOf(c) === id);
     const now = !a ? 'Not on the desk yet.'
       : a.now && s.sim < a.now.until ? (a.now.card ? cardLink(a.now.card) + ' ' : '') + linkify(esc(a.now.text))
       : inHand.length ? `Working on ${inHand.map((c) => cardLink(c.id)).join(' ')}` : 'Idle.';
@@ -143,7 +145,7 @@
     const L = await lib(), lc = L?.cards.find((x) => x.id === id);
     const canRead = mode() === 'private' && lc?.docs?.length;
     const body = frame(`card ${id}`, title || id,
-      [['overview', 'OVERVIEW'], ['lead', 'LEAD', !!lc?.docs?.includes('lead')], ['card', 'CARD', !!lc?.docs?.includes('card')], ['log', 'LOG', !!lc?.docs?.includes('log')]],
+      [['overview', 'OVERVIEW'], ...(id.startsWith('H-') ? [['proposal', 'PROPOSAL', !!lc?.docs?.includes('proposal')]] : []), ['lead', 'LEAD', !!lc?.docs?.includes('lead')], ['card', 'CARD', !!lc?.docs?.includes('card')], ['log', 'LOG', !!lc?.docs?.includes('log')]],
       tab, (t) => show({ kind: 'card', id, tab: t }, false));
     current = { kind: 'card', id, tab };
     if (tab !== 'overview') {
@@ -155,7 +157,7 @@
     }
     const evs = eventsSoFar().filter((e) => e.card === id || e.cards?.includes(id));
     const loc = c ? c.loc : lc?.loc;
-    const holder = c?.by && c.loc?.endsWith(':working') ? actorLink(c.by) : null;
+    const held = c?.loc ? V().holderOf(c) : null, holder = held ? actorLink(held) : null;
     const stage = loc ? V().colOf(loc) : null;
     const last = [...evs].reverse().find((e) => e.role !== 'head of desk');
     body.innerHTML = `
@@ -292,7 +294,7 @@
       s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
       s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
       s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
-      s = s.replace(/(^|[^\w/=">-])([QPF]-\d{4})\b/g, '$1<a href="#" class="cid" data-card="$2">$2</a>');
+      s = s.replace(/(^|[^\w/=">-])([QHPF]-\d{4})\b/g, '$1<a href="#" class="cid" data-card="$2">$2</a>');
       return s;
     }).join('');
   }

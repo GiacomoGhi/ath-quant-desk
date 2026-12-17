@@ -22,6 +22,9 @@ parameter defaults, departures from the source) is made from the source and from
    notions and papers it cites, and the catalog entry's rules; judge the mechanism as you would a paper's
    rationale, and say in the card that the evidence is the designer's reasoning or the catalog's rules, not a
    study. The cost check uses the lead's estimate of the move over the hold, checked by you.
+   A lead that names a `proposal` comes from the strategist through the designer: read `proposal.md` too, its
+   contradictory evidence first. The designer's acceptance is no evidence; gate R is decided afresh. Copy the lead's
+   `related` cards into the card's **Evidence** section, so the idea's history stays with it.
 4. **Write `card.md`** from [the template](../templates/idea-card.md) (below: how to fill it).
 5. **Decide gate R** (below) and move the card on, retire it or park it, with the reason in `log.md`.
 6. Go back to 1.

@@ -31,19 +31,21 @@ function pipelineDocs(root) {
   const docs = [
     { key: 'pipe/sources', title: 'Sources screened', group: 'research', file: join(root, 'sources.md') },
     { key: 'pipe/notions', title: 'Notions', group: 'research', file: join(root, 'notions.md') },
+    { key: 'pipe/backlog', title: 'Research backlog (strategist)', group: 'research', file: join(root, 'backlog.md') },
+    { key: 'pipe/requests', title: 'Requests to the scout', group: 'research', file: join(root, 'requests.md') },
     { key: 'pipe/focus', title: 'Research focus', group: 'desk', file: join(root, 'focus.md') },
     { key: 'pipe/gaps', title: 'Platform gaps', group: 'desk', file: join(root, 'platform-gaps.md') },
   ];
   for (const f of safeList(join(root, 'reports')).reverse()) {
     if (!f.endsWith('.md')) continue;
     const name = f.slice(0, -3);
-    const title = name === 'head-of-desk.log' ? 'Head of desk: its log' : /^\d{4}-W\d+$/.test(name) ? `Weekly report ${name}` : name.replace(/-/g, ' ');
+    const title = name === 'head-of-desk.log' ? 'Head of desk: its log' : name === 'strategist.log' ? 'Strategist: its log' : /^\d{4}-W\d+$/.test(name) ? `Weekly report ${name}` : name.replace(/-/g, ' ');
     docs.push({ key: `report/${name}`, title, group: 'reports', file: join(root, 'reports', f) });
   }
   return docs.filter((d) => isFile(d.file));
 }
 
-const CARD_FILES = { lead: 'lead.md', card: 'card.md', log: 'log.md' };
+const CARD_FILES = { proposal: 'proposal.md', lead: 'lead.md', card: 'card.md', log: 'log.md' };
 
 // The source a lead names (its "**Source:**" line), shortened: what the scout read.
 function sourceOf(dir) {
@@ -78,7 +80,7 @@ export function library(root, repoDir, mode) {
 // One document by its key → { key, title, text }, or null when the key isn't one this mode may serve.
 export function readDoc(root, repoDir, mode, key) {
   const priv = mode === 'private';
-  const card = /^card\/([QPF]-\d{4})\/(lead|card|log)$/.exec(String(key));
+  const card = /^card\/([QHPF]-\d{4})\/(proposal|lead|card|log)$/.exec(String(key));
   if (card) {
     if (!priv) return null;
     const dir = findCards(root).find((c) => c.id === card[1])?.dir;

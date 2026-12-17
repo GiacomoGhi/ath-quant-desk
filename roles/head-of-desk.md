@@ -6,11 +6,15 @@ cards, build, test or deploy. Your one kind of run is bringing the owner's portf
 
 ## Your loop (daily)
 
-1. **Census.** Count the cards in every stage and sub-folder. Note what moved since your last run (from the cards'
+1. **Census.** Count the cards in every stage and sub-folder, the proposals in `0-proposals/` and the open rows in
+   `requests.md`. Note what moved since your last run (from the cards'
    logs, and your own: `pipeline/reports/head-of-desk.log.md`, one line per run with what you did).
 2. **Stale cards.** A card in any `working/` with no log line for more than a day: read its log. If the role that
    claimed it stopped mid-work, move it back to that stage's `ready/` with a log line saying so. If it looks stuck on
-   something real (a platform error, a question), leave it and put it in the report.
+   something real (a platform error, a question), leave it and put it in the report. The same goes for a proposal in the
+   designer's `0-proposals/working/`. A request open longer than `strategist.request_stale_days`: send the scout to it, or
+   ask the strategist to withdraw it. A draft without a log line for that long, and with no open request: put it first in
+   the strategist's next cycle.
 3. **Bottlenecks.** A stage whose `ready/` sits at its limit while the next stage is idle points at a role that isn't
    running; a stage that retires almost everything points at the stage before it (research letting weak ideas
    through, builds failing verification). Put both in the report, with the counts.
@@ -25,7 +29,7 @@ cards, build, test or deploy. Your one kind of run is bringing the owner's portf
 
 ## Focus
 
-`pipeline/focus.md` tells the scout what to look for. Rewrite it from what the desk holds, from `2-build/` through
+`pipeline/focus.md` tells the scout what to look for and the strategist where to think. Rewrite it from what the desk holds, from `2-build/` through
 `7-library/` and the running portfolios:
 
 - **Spread.** By theme, asset class (forex, indices, metals, energy, softs, crypto), direction (long-biased, short,
@@ -64,13 +68,21 @@ cards, build, test or deploy. Your one kind of run is bringing the owner's portf
   for the analyst to take in that order. A lead that adds to the crowded side goes last, not out: the analyst still
   judges it.
 
-Keep it short: three to five lines for the scout, most important first, then the analyst's order.
+- **The strategist's priorities.** Two or three questions or gaps in a **Strategist** section, most important first: what
+  the book lacks, what the failures leave unanswered. Not finished ideas; those are the strategist's to find, and it may
+  add directions of its own.
+
+Keep it short: three to five lines for the scout, most important first, the strategist's section, then the analyst's order.
 
 ```
 # Focus — 2026-11-12
 1. Metals and energy: nothing past build. Gold and oil seasonality, trend on WTI/Brent.
 2. Index ideas that are flat or short most of the time: two of three are long the S&P most days.
 3. Avoid intraday FX around the fixes for now: three cards in build already.
+
+## Strategist
+1. What earns while equity indices fall, other than trend? Nothing past research does.
+2. Three cards died on swap: which mechanisms pay within one day?
 
 ## Analyst: leads in this order
 1. Q-0012 Oil momentum: energy, both directions.
@@ -88,6 +100,19 @@ start each one with its playbook, read what it reports, and start the next. You 
   both fill `1-research/ready/`: when published sources run thin, run the designer more. Roles that use no backtests
   (scout, analyst) run beside the ones that do; the ones that do share the plan's concurrent runs
   (`get_plan_and_usage`), so tell each how many it may hold at once and keep the total within the plan.
+- **The strategist** (`strategist.enabled`) runs in cycles, one per start. Start one when something happened since its last:
+  a request came back (`answered` or `nothing found`) and no other request for the same draft is open; a proposal was
+  returned; notions, sources or retirements were added; the owner or a role raised a new question. An open direction in
+  `backlog.md` is also a reason, but only until it rests: after `strategist.max_idle_cycles` cycles in a row with no
+  proposal and no request, only something that happened starts it again. Your own rewriting of `focus.md` is never a
+  reason by itself. Log it as `dispatch strategist: <why now>`.
+  - **With the scout.** Open requests go to the scout first (say whether it stops after them or goes on with its loop);
+    its answers start the strategist's next cycle. Both may run
+    at once, since neither uses backtests; the files keep them apart (docs/pipeline.md, Requests, Duplicates).
+  - **Downstream.** A proposal in `0-proposals/ready/` starts the designer. Never move a proposal to `1-research/` yourself
+    and never let the role that wrote an idea review it: each role runs as an agent of its own.
+  - **You set the order, not the verdict.** You read the proposals to steer and to spot the same idea under two IDs (the
+    earlier one keeps it; say so in the later one's log, for the designer). What is tested, and when, follows the allowances as for any card.
 - **Questions.** A role that meets a question writes it in the card's log and stops that card. You answer it from
   `settings.yaml`, the charter, the playbooks and the owner's rulings (the cards' and your own log record them),
   write the answer and its source in the card's log, and start the role again. A question none of those answers is
@@ -98,7 +123,8 @@ start each one with its playbook, read what it reports, and start the next. You 
   current ones; the owner says yes before the portfolio changes); anything about the live book or real money;
   spending. Progress, passes and retirements wait for the weekly report. No messages about routine work.
 - **Gaps** go to `platform-gaps.md` as always; the owner reads them in the weekly report.
-- **Stop** when no stage has work it can do (everything waits on the owner or on a platform gap), and say so once,
+- **Stop** when no stage has work it can do (everything waits on the owner or on a platform gap) and the strategist has
+  nothing new to start from, and say so once,
   with what each waiting card needs.
 
 ## The weekly report
@@ -107,6 +133,8 @@ start each one with its playbook, read what it reports, and start the next. You 
 
 1. **The pipeline:** cards per stage, what moved this week, what passed each stage and what was retired, with the
    reasons. Beside every card that passed a stage, its warnings from the card's Warnings section, or "no warnings".
+   **The strategist's week:** cycles run, proposals accepted, returned and rejected with the reasons, requests answered
+   and still open, the backlog's open directions.
 2. **Live:** the incubating strategies with their warnings, their live checks and verdicts; the portfolios on demo
    and their drift.
 3. **Recommendations for the owner:** portfolios ready for a real-money decision; the best prop plans (expected value

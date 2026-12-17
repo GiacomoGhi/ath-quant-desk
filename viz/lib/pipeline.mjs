@@ -5,27 +5,28 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const ROLES = ['scout', 'designer', 'analyst', 'builder', 'verifier', 'quant',
+export const ROLES = ['scout', 'strategist', 'designer', 'analyst', 'builder', 'verifier', 'quant',
   'portfolio manager', 'prop strategist', 'head of desk', 'owner'];
 
 // Stage folders → location keys (no digits, no paths reach the page).
 const STAGE_DIRS = {
-  '1-research': 'research', '2-build': 'build', '3-verify': 'verify', '4-validate': 'validate',
+  '0-proposals': 'proposals', '1-research': 'research', '2-build': 'build', '3-verify': 'verify', '4-validate': 'validate',
   '5-holdout': 'holdout', '6-incubation': 'incubation', '7-library': 'library',
 };
 export const STAGE_NAMES = {
-  research: 'research', build: 'build', verify: 'verify', validate: 'validate', holdout: 'hold-out',
+  proposals: 'proposals', research: 'research', build: 'build', verify: 'verify', validate: 'validate', holdout: 'hold-out',
   incubation: 'incubation', library: 'library', parked: 'parked', retired: 'retired', portfolios: 'portfolios',
   prop: 'prop',
 };
 const ROLE_STAGE = {
-  scout: 'research', designer: 'research', analyst: 'research', builder: 'build', verifier: 'verify',
+  scout: 'research', strategist: 'proposals', designer: 'research', analyst: 'research', builder: 'build', verifier: 'verify',
   quant: 'validate', 'portfolio manager': 'incubation', 'prop strategist': 'prop',
 };
 
 const LINE = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}):(\d{2}))? · ([^·]+?) · (.*)$/;
-const ARROW = /→\s*(?:(\d-[a-z]+)\/(ready|working|waiting)|(retired|parked|portfolios|prop|7-library))/g;
-const CARD_ID = /\b([QPF]-\d{4})\b/g;
+const ARROW = /→\s*(?:(\d-[a-z]+)\/(ready|working|waiting|drafts|accepted|rejected)|(retired|parked|portfolios|prop|7-library))/g;
+const CARD_ID = /\b([QHPF]-\d{4})\b/g;
+const PUBLIC_ID = /^[QH]-/; // ideas and the strategist's proposals; portfolio and prop ids stay private
 const MIN = 60_000;
 
 function locFromArrow(m) {
@@ -34,7 +35,7 @@ function locFromArrow(m) {
 }
 function locFromFolder(rel) {
   const [top, sub] = rel.split('/');
-  if (STAGE_DIRS[top]) return `${STAGE_DIRS[top]}:${sub && /^(ready|working|waiting)$/.test(sub) ? sub : 'ready'}`;
+  if (STAGE_DIRS[top]) return `${STAGE_DIRS[top]}:${sub && /^(ready|working|waiting|drafts|accepted|rejected)$/.test(sub) ? sub : 'ready'}`;
   return `${top}:ready`;
 }
 
@@ -42,14 +43,14 @@ function safeList(dir) { try { return readdirSync(dir); } catch { return []; } }
 function safeRead(file) { try { return readFileSync(file, 'utf8'); } catch { return null; } }
 function isDir(p) { try { return statSync(p).isDirectory(); } catch { return false; } }
 
-// Every card folder (Q-/P-/F-NNNN-slug) wherever it sits, with its current location.
+// Every card folder (Q-/H-/P-/F-NNNN-slug) wherever it sits, with its current location.
 export function findCards(root) {
   const cards = [];
   const visit = (rel, depth) => {
     for (const name of safeList(join(root, rel))) {
       const relChild = rel ? `${rel}/${name}` : name;
       if (!isDir(join(root, relChild)) || name === 'ids' || name === 'reports') continue;
-      const id = /^([QPF]-\d{4})(?:-|$)/.exec(name);
+      const id = /^([QHPF]-\d{4})(?:-|$)/.exec(name);
       if (id) cards.push({ id: id[1], dir: join(root, relChild), folderLoc: locFromFolder(rel) });
       else if (depth < 2) visit(relChild, depth + 1);
     }
@@ -59,7 +60,7 @@ export function findCards(root) {
 }
 
 export function readTitle(dir, id) {
-  for (const file of ['card.md', 'lead.md']) {
+  for (const file of ['card.md', 'lead.md', 'proposal.md']) {
     const text = safeRead(join(dir, file));
     if (!text) continue;
     const fm = /^title:\s*(.+)$/m.exec(text);
@@ -75,7 +76,7 @@ function parseLines(text) {
   (text ?? '').split(/\r?\n/).forEach((raw, index) => {
     const m = LINE.exec(raw.trim());
     if (!m) return;
-    const roleRaw = m[4].trim().toLowerCase();
+    const roleRaw = m[4].trim().toLowerCase().replace(/-/g, ' '); // "head-of-desk" and "head of desk" are one role
     const seatM = /^(.*?)\s*\(seat (\d+)\)$/.exec(roleRaw);
     out.push({
       index, raw: raw.trim(), date: m[1], timed: m[2] != null,
@@ -207,11 +208,35 @@ function placeHeadOfDesk(lines, cardEvents) {
 const stageWord = (loc) => STAGE_NAMES[loc?.split(':')[0]] ?? 'next stage';
 
 // Research roles read, write and count; they never run backtests, so a run-like line of theirs is counting or writing.
-const RESEARCH = new Set(['scout', 'designer', 'analyst']);
+const RESEARCH = new Set(['scout', 'strategist', 'designer', 'analyst']);
 function classify(text, role, move) {
+  const p = classifyProposal(text, role, move);
+  if (p) return p;
   const r = classifyLine(text, role, move);
   if (r[0] === 'run' && !move && RESEARCH.has(role)) return /trigger|count/i.test(text) ? ['check', 'counting trades'] : ['write', 'writing the card'];
   return r;
+}
+
+// The strategist's proposals (0-proposals/), its requests to the scout, and its own log. null = not one of those.
+function classifyProposal(s, role, move) {
+  if (move?.to.startsWith('proposals:')) {
+    const sub = move.to.split(':')[1];
+    if (sub === 'drafts') return move.from ? ['return', 'proposal sent back'] : ['propose', 'new proposal'];
+    if (sub === 'ready') return ['submit', 'proposal submitted'];
+    if (sub === 'accepted') return ['accept', 'proposal accepted → research'];
+    if (sub === 'rejected') return ['reject', role === 'strategist' ? 'proposal withdrawn' : 'proposal rejected'];
+    return ['claim', 'claimed'];
+  }
+  if (move) return null;
+  if (/^request R-\d{4}/i.test(s)) return role === 'strategist' ? ['request', 'asked the scout'] : ['answer', 'answered the strategist'];
+  if (role !== 'strategist') return null;
+  if (/^cycle \d+ started/i.test(s)) return ['cycle', 'research cycle started'];
+  if (/^cycle \d+ ended/i.test(s)) return ['cycle', 'research cycle done'];
+  if (/backlog|direction/i.test(s)) return ['write', 'reviewing the research backlog'];
+  if (/question/i.test(s)) return ['ask', 'has a question'];
+  if (/duplicate/i.test(s)) return ['check', 'checking for duplicates'];
+  if (/sources?|search|read\b/i.test(s)) return ['read', 'reading sources'];
+  return ['write', 'writing the proposal'];
 }
 
 function classifyLine(text, role, move) {
@@ -278,7 +303,9 @@ const VERDICTS = [
   [/back to build|send-?back/i, 'sent back'], [/\bconforms\b/i, 'conforms'], [/DECLINED|declined/, 'declined'],
   [/→\s*\d-[a-z]+/, 'passed on'], [/\bbuilt\b/, 'built'],
 ];
-const roleList = (s) => ROLES.filter((r) => r !== 'owner' && r !== 'head of desk' && new RegExp(`\\b${r}\\b`).test(s));
+const PROPOSAL_VERDICTS = [[/\baccepted\b/i, 'accepted'], [/\brejected\b/i, 'rejected'], [/\breturned\b/i, 'sent back']];
+const roleList = (s) => ROLES.filter((r) => r !== 'owner' && r !== 'head of desk'
+  && new RegExp(`${r === 'strategist' ? '(?<!prop )' : ''}\\b${r}\\b`).test(s)); // the prop strategist is another role
 
 // The verdict word for a move the head of desk reported (taken from the move itself, so a line that names several
 // cards with different fates says each one right).
@@ -286,6 +313,8 @@ function moveWord(e) {
   const to = e.move.to.split(':')[0], from = e.move.from?.split(':')[0];
   if (to === 'retired') return 'retired';
   if (to === 'parked') return 'parked';
+  const sub = e.move.to.split(':')[1];
+  if (to === 'proposals' && sub !== 'ready' && from) return sub === 'drafts' ? 'sent back' : sub === 'working' ? 'claimed' : sub;
   if (/conforms/i.test(e.text)) return 'conforms';
   if (from === 'verify' && (to === 'build' || to === 'research')) return 'sent back';
   if (!from) return '';
@@ -312,7 +341,9 @@ function classifyHeadOfDesk(text, publicIds, matched = []) {
       }
       what = ': ' + groups.map((g) => `${g.ids.join(', ')}${g.word ? ' ' + g.word : ''}`).join(', ');
     } else if (refs.length) {
-      const v = VERDICTS.find(([re]) => re.test(head));
+      // several proposals in one line may have met different fates: then no verdict is better than a wrong one
+      const v = !refs.every((id) => id.startsWith('H-')) ? VERDICTS.find(([re]) => re.test(head))
+        : refs.length === 1 ? PROPOSAL_VERDICTS.find(([re]) => re.test(head)) : null;
       what = `: ${refs.slice(0, 3).join(', ')}${v ? ' ' + v[1] : ''}`;
     }
     parts.push(`${done[1]} ${verb}${what}`);
@@ -346,7 +377,7 @@ export function buildTimeline(root, { from, to, mode = 'public' } = {}) {
   const isPublic = mode !== 'private';
   const cards = findCards(root);
   const titles = new Map(cards.map((c) => [c.id, readTitle(c.dir, c.id)]));
-  const publicIds = new Set(cards.filter((c) => c.id.startsWith('Q-')).map((c) => c.id));
+  const publicIds = new Set(cards.filter((c) => PUBLIC_ID.test(c.id)).map((c) => c.id));
 
   // Card logs → events, tracking where each card is.
   const cardEvents = [];
@@ -388,7 +419,16 @@ export function buildTimeline(root, { from, to, mode = 'public' } = {}) {
   placeHeadOfDesk(hodLines, cardEvents);
   const hodEvents = hodLines.map((l) => ({ ...l, card: null, key: `hod|${l.raw}`, seq: seq++, move: null }));
 
-  const all = [...cardEvents, ...hodEvents].sort((a, b) => a.t - b.t || a.seq - b.seq);
+  // A role's own run log (reports/strategist.log.md): what it did outside any card.
+  const runEvents = [];
+  for (const f of safeList(join(root, 'reports')).sort()) {
+    if (!f.endsWith('.log.md') || f === 'head-of-desk.log.md') continue;
+    const lines = parseLines(safeRead(join(root, 'reports', f)));
+    deskew(lines);
+    for (const l of lines) runEvents.push({ ...l, card: null, key: `${f}|${l.raw}`, seq: seq++, move: null });
+  }
+
+  const all = [...cardEvents, ...hodEvents, ...runEvents].sort((a, b) => a.t - b.t || a.seq - b.seq);
   // Identical lines (rare) still get distinct keys, so live diffing never drops one.
   const seen = new Map();
   for (const e of all) { const n = seen.get(e.key) ?? 0; seen.set(e.key, n + 1); if (n) e.key += `#${n}`; }
