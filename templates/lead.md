@@ -3,6 +3,8 @@ id: Q-0000
 found: YYYY-MM-DD
 source_type: peer-reviewed | working paper | book | practitioner research | platform catalog | desk design | video | forum | other
 evidence_tier: A | B | C | D
+proposal:     # H-NNNN, when the lead comes from one of the strategist's proposals
+related: []   # the retired or parked cards the idea grew out of, e.g. [Q-0004]
 ---
 
 <!-- Evidence tier, for the order in which leads are carded (never a reason to retire one):

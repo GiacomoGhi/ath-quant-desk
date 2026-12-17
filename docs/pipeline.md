@@ -14,7 +14,15 @@ pipeline/
   platform-gaps.md          what the platform couldn't do, found while working; the head of desk reports it.
                             A table: the gap, the ideas it holds back (card IDs, or dropped sources by name), since
   focus.md                  what the head of desk wants researched next
-  reports/                  the head of desk's weekly reports
+  backlog.md                the strategist's research directions and their state (roles/strategist.md)
+  requests.md               what the strategist asked the scout, and the answers (below)
+  reports/                  the head of desk's weekly reports, its log and the strategist's log
+  0-proposals/              the strategist's hypotheses, H-NNNN
+                 drafts/    being written, waiting for the scout's answer, or returned by the designer
+                 ready/     submitted, waiting for the designer
+                 working/   under the designer's review
+                 accepted/  became a lead, whose ID it names
+                 rejected/  turned down or withdrawn, with the reason; never submitted again
   1-research/    ready/  working/            leads, waiting for an analyst
   2-build/       ready/  working/            idea cards, waiting for a builder
   3-verify/      ready/  working/
@@ -28,7 +36,8 @@ pipeline/
   retired/                  ideas that failed a stage, with the stage and the reason
 ```
 
-Portfolio cards and prop plans take their IDs the same way as idea cards, from `ids/` (`P-0001`, `F-0001`).
+Portfolio cards, prop plans, proposals and requests take their IDs the same way as idea cards, from `ids/` (`P-0001`,
+`F-0001`, `H-0001`, `R-0001`).
 
 Create any folder that's missing.
 
@@ -43,6 +52,56 @@ Create any folder that's missing.
   `2026-11-04 15:32 · analyst · claimed` · `… · analyst · gate R passed → 2-build/ready`. Times are UTC.
 
 On the platform, the strategy's name starts with the ID: `Q-0007 Turn of the month`.
+
+## Proposals
+
+A proposal is a folder too, `H-0003-short-name/`, holding `proposal.md` ([template](../templates/proposal.md)) and `log.md`.
+It is a hypothesis, not a card: nothing is built or tested from it.
+
+| Step | Who | Log line |
+|---|---|---|
+| Start | strategist | `… · strategist · drafted → 0-proposals/drafts` |
+| Submit | strategist | `… · strategist · submitted → 0-proposals/ready` |
+| Claim | designer | `… · designer · claimed` (moves it to `working/`) |
+| Accept | designer | `… · designer · accepted as lead Q-0014 → 0-proposals/accepted` |
+| Return | designer | `… · designer · returned: <question> → 0-proposals/drafts`, at most `strategist.max_returns` times |
+| Reject | designer | `… · designer · rejected: <reason> → 0-proposals/rejected` |
+| Withdraw | strategist | `… · strategist · withdrawn: <reason> → 0-proposals/rejected`, from `drafts/` only |
+
+Accepting creates the lead: the designer takes the `Q-` ID, and the two name each other (`lead:` in the proposal,
+`proposal:` in the lead). One proposal gives at most one lead. No other role moves a proposal, and no proposal goes
+anywhere but to the designer.
+
+## Requests to the scout
+
+`pipeline/requests.md` is a table, one row per request, never deleted:
+
+```
+| ID | Asked | For | Kind | Question, and what the answer decides | State | Answer |
+|---|---|---|---|---|---|---|
+| R-0001 | 2026-11-20 | H-0003 | replication | … | open | |
+```
+
+The strategist adds rows (**For** is a proposal or a row of `backlog.md`). The scout fills **State** (`answered` or `nothing
+found`) and **Answer**: the date, what the sources show for and against, their limits, and the lines in `sources.md` that
+hold the references. The strategist may set an open row to `withdrawn`, with the reason under
+**Answer**. When the request is for a proposal, both log it
+there: `… · strategist · request R-0001 to the scout: …`, `… · scout · request R-0001 answered: …`. An open request older than
+`strategist.request_stale_days` is the head of desk's to look at.
+
+## Duplicates
+
+The same **mechanism** on the same **instrument** is the same idea, whatever its ID, name, parameters or entry rule.
+Before creating a proposal or a lead, search for both, in words and in symbols:
+
+1. the `key:` line of every proposal in `0-proposals/`, every folder, `rejected/` included;
+2. every `lead.md` and `card.md`, in every stage, `parked/` and `retired/`;
+3. `backlog.md`, and the closed families in `focus.md`.
+
+Search again just before passing it on: another agent may have written the same idea meanwhile. The earlier ID keeps the
+idea; what the later one adds goes into it as a line in its log. A source the scout finds for an idea that is already a
+proposal in `drafts/`, `ready/` or `working/` goes there, not into a lead of its own. The designer repeats the search when
+it reviews a proposal, the analyst at gate R.
 
 ## Warnings
 

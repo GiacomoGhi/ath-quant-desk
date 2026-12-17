@@ -40,12 +40,13 @@ The full charter is [`docs/charter.md`](docs/charter.md). In short:
 
 ## The desk
 
-Nine roles, each with a playbook in [`roles/`](roles/):
+Ten roles, each with a playbook in [`roles/`](roles/):
 
 | Team | Role | Does |
 |---|---|---|
 | Research | [Scout](roles/scout.md) | Finds sources worth reading: papers, books, documented market behaviour, the platform's strategy catalog |
-| Research | [Designer](roles/designer.md) | Designs ideas from a stated mechanism, aimed at what the owner's book lacks |
+| Research | [Strategist](roles/strategist.md) | Develops the desk's own hypotheses from the evidence, asks the scout for what is missing, keeps the research backlog |
+| Research | [Designer](roles/designer.md) | Reviews the strategist's proposals and designs ideas from a stated mechanism, aimed at what the owner's book lacks |
 | Research | [Analyst](roles/analyst.md) | Turns a lead into an idea card: hypothesis, rationale, instruments, rules, parameters, cost and frequency checks |
 | Development | [Builder](roles/builder.md) | Writes the strategy on the platform exactly as the card says, with its data windows fixed |
 | Development | [Verifier](roles/verifier.md) | Checks the trades against the card's rules and the prices, trade by trade; later, live trades against the backtest |
@@ -63,6 +64,7 @@ validation and portfolio work run behind it. The protocol (ids, claiming by movi
 
 | Stage | Who | What happens |
 |---|---|---|
+| H. Proposal | strategist, designer | Optional: a hypothesis of the desk's own, with its mechanism and the evidence for and against; the designer accepts it as a lead, returns it or rejects it |
 | R. Idea | analyst | The card, and gate R: is the idea sound, writable and worth its costs? |
 | B. Build | builder | The strategy written as the card says; one smoke run |
 | C. Verify | verifier | Every rule fires as written, checked against the prices |
@@ -104,7 +106,7 @@ docs/charter.md         the rules
 docs/design.md          the teams, the stages, what stays with the owner
 docs/pipeline.md        the folder protocol: ids, claiming, logs, limits
 roles/                  one playbook per role
-templates/              the lead and idea-card templates
+templates/              the proposal, lead and idea-card templates
 settings.example.yaml   every threshold, with its default
 viz/                    the visual desk (optional)
 pipeline/               your work: created by the desk, never committed
@@ -115,8 +117,8 @@ pipeline/               your work: created by the desk, never committed
 [`viz/`](viz/) shows the desk at work as one plain screen, in the manner of a terminal tool, either replaying a day
 or live as the agents work. The top half is the pipeline as a board: one column per stage, one row per card, and a card
 travels from column to column as its log lines happen. Below it, the seats (each role, what it is doing now and on
-which card) and the activity log, line by line. The status line counts the day: new leads, passed on, sent back,
-retired, parked. It only reads `pipeline/`. Node 22, no dependencies, no build step.
+which card) and the activity log, line by line. The status line counts the day: new proposals, new leads, passed on,
+sent back, retired, parked. It only reads `pipeline/`. Node 22, no dependencies, no build step.
 
 - **Replay a day** (about 90 s, deterministic, made to screen-record): `node viz/server.mjs`, then open
   `http://127.0.0.1:8787/?date=YYYY-MM-DD`. `&duration=120` sets the length; `?from=…&to=…` replays a range.

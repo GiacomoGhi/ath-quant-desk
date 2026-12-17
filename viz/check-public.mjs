@@ -26,6 +26,7 @@ const VOCAB = new Set(`
   gate passed re-check retired cost parked waits platform unparked build failed ran out memory found has question
   running simulations smoke run backtest setting costs fixing data windows reading sources building checking trades
   writing card notions noting gap ranking focus list daily census report owner's owner declined ruling working
+  proposal proposals submitted accepted rejected withdrawn asked answered cycle started reviewing backlog
   counting portfolios done held answering duplicates dispatching desk business gone next stage send-back R V
   ${ROLES.join(' ')} ${Object.values(STAGE_NAMES).join(' ')}`.split(/\s+/).filter(Boolean));
 
@@ -33,11 +34,11 @@ const ALLOWED = {
   top: ['version', 'mode', 'range', 'newcomers'], range: ['from', 'to'], card: ['id', 'title', 'start', 'now'],
   event: ['t', 'role', 'seat', 'card', 'kind', 'say', 'refs', 'dispatched', 'to', 'from', 'est'],
 };
-const LOC = new RegExp(`^(${Object.keys(STAGE_NAMES).join('|')}):(ready|working|waiting)$`);
-const QID = /^Q-\d{4}$/;
+const LOC = new RegExp(`^(${Object.keys(STAGE_NAMES).join('|')}):(ready|working|waiting|drafts|accepted|rejected)$`);
+const QID = /^[QH]-\d{4}$/; // ideas and the strategist's proposals
 
 function noDigitsOutsideIds(where, s) {
-  const stripped = s.replace(/\bQ-\d{4}\b/g, '').replace(/\bV\d\b/g, '');
+  const stripped = s.replace(/\b[QH]-\d{4}\b/g, '').replace(/\bV\d\b/g, '');
   if (/(^|[^A-Za-z0-9])\d/.test(stripped)) fail(where, `a number outside a card id: "${s}"`);
   if (/[$€£%\\/]|\.(md|ya?ml|json)\b|https?:|pipeline|\b[PF]-\d{4}\b/i.test(s)) fail(where, `money, percent, a path or a private id: "${s}"`);
 }
@@ -74,7 +75,7 @@ pub.events.forEach((e, i) => {
   for (const l of [e.to, e.from]) if (l != null && !LOC.test(l)) fail(where, `location ${l}`);
   // (2) closed vocabulary, (3) + (4)
   noDigitsOutsideIds(where, e.say);
-  for (const w of e.say.replace(/\bQ-\d{4}\b/g, ' ').split(/[^A-Za-z'-]+/).filter(Boolean)) {
+  for (const w of e.say.replace(/\b[QH]-\d{4}\b/g, ' ').split(/[^A-Za-z'-]+/).filter(Boolean)) {
     if (!VOCAB.has(w) && !VOCAB.has(w.toLowerCase())) fail(where, `word outside the public vocabulary: "${w}" in "${e.say}"`);
   }
 });
@@ -93,7 +94,7 @@ if (date || (from && to)) {
     else if (v && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) if (kk !== 'range') walk(vv, kk);
   };
   walk(pub);
-  const blob = strings.map((s) => s.replace(/\bQ-\d{4}\b/g, ' ').replace(/\b[A-Z]{2,}\d+\b/g, ' ').replace(/\bV\d\b/g, ' ')).join('\n');
+  const blob = strings.map((s) => s.replace(/\b[QH]-\d{4}\b/g, ' ').replace(/\b[A-Z]{2,}\d+\b/g, ' ').replace(/\bV\d\b/g, ' ')).join('\n');
   for (const n of numbers) {
     if (new RegExp(`(?<![A-Za-z0-9])${n.replace(/[.]/g, '\\.')}(?![0-9])`).test(blob)) fail('cross-check', `private number ${n} appears in the public output`);
   }
